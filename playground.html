@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Code Academy | Playground</title>
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
+<link rel="stylesheet" href="css/motion.css">
+<link rel="stylesheet" href="css/playground.css">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+</head>
+<body class="auth-body pg-body">
+<main class="panel play-page pg-app" id="pg-app">
+  <div class="play-bar" id="pgMainBar">
+    <a class="language-btn" href="index.html" data-ar="لوحة التحكم" data-en="Dashboard"></a>
+    <a class="language-btn" href="visualizer.html">Visualizer</a>
+    <select id="language" aria-label="Language" data-aria-ar="لغة البرمجة" data-aria-en="Programming language">
+      <option value="javascript">JavaScript</option>
+      <option value="html">HTML</option>
+      <option value="css">CSS</option>
+      <option value="python">Python</option>
+      <option value="cpp">C++</option>
+      <option value="sql">SQL</option>
+    </select>
+    <button class="btn btn-primary btn-sm" id="run" type="button" data-aria-ar="تشغيل الكود" data-aria-en="Run code"><span class="pg-tool-ico" aria-hidden="true">▶</span><span data-ar="تشغيل" data-en="Run"></span></button>
+    <button class="btn btn-outline btn-sm" id="reset" type="button" data-aria-ar="إعادة ضبط الكود" data-aria-en="Reset code"><span data-ar="إعادة ضبط" data-en="Reset"></span></button>
+    <button class="btn btn-outline btn-sm" id="clear" type="button" data-aria-ar="مسح الناتج" data-aria-en="Clear output"><span data-ar="مسح الناتج" data-en="Clear output"></span></button>
+    <button class="btn btn-outline btn-sm" id="expand" type="button" data-aria-ar="تكبير المحرر" data-aria-en="Expand editor"><span data-ar="تكبير المحرر" data-en="Expand editor"></span></button>
+    <button class="language-btn" id="lang" type="button" data-title-ar="تبديل لغة الواجهة" data-title-en="Switch interface language"></button>
+  </div>
+
+  <div class="play-bar pg-project-bar" id="projectBar" hidden>
+    <select id="projects" aria-label="Projects" data-aria-ar="المشاريع المحفوظة" data-aria-en="Saved projects"></select>
+    <input id="name" maxlength="80" data-ph-ar="اسم المشروع" data-ph-en="Project name">
+    <button class="btn btn-outline btn-sm" id="save" type="button" data-aria-ar="حفظ المشروع" data-aria-en="Save project"><span data-ar="حفظ" data-en="Save"></span></button>
+    <button class="btn btn-outline btn-sm" id="remove" type="button" data-aria-ar="حذف المشروع" data-aria-en="Delete project"><span data-ar="حذف" data-en="Delete"></span></button>
+  </div>
+
+  <div class="pg-editor-tools" id="pg-toolbar" role="toolbar" aria-label="أدوات المحرر" data-aria-ar="أدوات المحرر" data-aria-en="Editor tools">
+    <button class="pg-tool" id="pg-format" type="button" data-title-ar="تنسيق الكود" data-title-en="Format code" data-aria-ar="تنسيق الكود" data-aria-en="Format code"><span class="pg-tool-ico" aria-hidden="true">≡</span><span class="pg-tool-label" data-ar="تنسيق" data-en="Format"></span></button>
+    <button class="pg-tool" id="pg-copy" type="button" data-title-ar="نسخ الكود" data-title-en="Copy code" data-aria-ar="نسخ الكود" data-aria-en="Copy code"><span class="pg-tool-ico" aria-hidden="true">⧉</span><span class="pg-tool-label" data-ar="نسخ" data-en="Copy"></span></button>
+    <button class="pg-tool" id="pg-search" type="button" data-title-ar="بحث في الكود (Ctrl+F)" data-title-en="Search code (Ctrl+F)" data-aria-ar="بحث في الكود" data-aria-en="Search code" aria-pressed="false"><span class="pg-tool-ico" aria-hidden="true">⌕</span><span class="pg-tool-label" data-ar="بحث" data-en="Find"></span></button>
+    <span class="pg-tool-sep" aria-hidden="true"></span>
+    <button class="pg-tool" id="pg-font-dec" type="button" data-title-ar="تصغير خط المحرر" data-title-en="Decrease editor font" data-aria-ar="تصغير خط المحرر" data-aria-en="Decrease editor font"><span class="pg-tool-ico" aria-hidden="true">A−</span><span class="pg-tool-label" data-ar="تصغير" data-en="Smaller"></span></button>
+    <button class="pg-tool" id="pg-font-inc" type="button" data-title-ar="تكبير خط المحرر" data-title-en="Increase editor font" data-aria-ar="تكبير خط المحرر" data-aria-en="Increase editor font"><span class="pg-tool-ico" aria-hidden="true">A+</span><span class="pg-tool-label" data-ar="تكبير" data-en="Larger"></span></button>
+    <span class="pg-tool-spacer" aria-hidden="true"></span>
+    <button class="pg-tool" id="pg-theme" type="button" data-title-ar="تبديل السمة الداكنة/الفاتحة" data-title-en="Toggle dark/light theme" data-aria-ar="تبديل السمة" data-aria-en="Toggle theme" aria-pressed="false"><span class="pg-tool-ico" aria-hidden="true">◐</span><span class="pg-tool-label" data-ar="السمة" data-en="Theme"></span></button>
+    <button class="pg-tool" id="pg-fullscreen" type="button" data-title-ar="ملء الشاشة" data-title-en="Fullscreen" data-aria-ar="ملء الشاشة" data-aria-en="Fullscreen" aria-pressed="false"><span class="pg-tool-ico" aria-hidden="true">⛶</span><span class="pg-tool-label" data-ar="ملء الشاشة" data-en="Fullscreen"></span></button>
+  </div>
+
+  <div class="pg-find" id="pg-find" role="search" hidden>
+    <input id="pg-find-input" type="text" spellcheck="false" autocomplete="off" placeholder="ابحث في الكود…" data-ph-ar="ابحث في الكود…" data-ph-en="Find in code…" data-aria-ar="نص البحث" data-aria-en="Search text" aria-label="بحث">
+    <span class="pg-find-count" id="pg-find-count" aria-live="polite">0/0</span>
+    <button id="pg-find-prev" type="button" data-title-ar="النتيجة السابقة" data-title-en="Previous match" data-aria-ar="النتيجة السابقة" data-aria-en="Previous match">↑</button>
+    <button id="pg-find-next" type="button" data-title-ar="النتيجة التالية" data-title-en="Next match" data-aria-ar="النتيجة التالية" data-aria-en="Next match">↓</button>
+    <button id="pg-find-close" type="button" data-title-ar="إغلاق البحث" data-title-en="Close search" data-aria-ar="إغلاق البحث" data-aria-en="Close search">×</button>
+  </div>
+
+  <div class="pg-web-tabs" id="pg-web-tabs" hidden aria-label="Web editors" data-aria-ar="محررات الويب" data-aria-en="Web editors">
+    <button type="button" class="pg-web-tab is-active" data-web-tab="html">HTML</button>
+    <button type="button" class="pg-web-tab" data-web-tab="css">CSS</button>
+    <button type="button" class="pg-web-tab" data-web-tab="javascript">JavaScript</button>
+    <span class="pg-web-tabs-note" data-ar="مشروع ويب: عدّل الملفات ثم اضغط تشغيل" data-en="Web project: edit files then press Run"></span>
+  </div>
+  <div class="pg-editor-shell" id="pg-editor-wrap">
+    <div id="editor" dir="ltr"></div>
+  </div>
+  <div id="pg-resize" class="pg-resize" role="separator" aria-orientation="horizontal" tabindex="0" aria-label="تغيير حجم المحرر" data-aria-ar="تغيير حجم المحرر" data-aria-en="Resize editor"></div>
+
+  <p id="status" role="status" aria-live="polite"></p>
+
+  <div class="pg-panels" id="pg-panels">
+    <section class="pg-console" id="pg-console" aria-label="Output" data-aria-ar="ناتج التنفيذ" data-aria-en="Execution output">
+      <div class="pg-console-head">
+        <span class="pg-console-title"><span class="pg-console-dot" aria-hidden="true"></span><span data-ar="المخرجات" data-en="Output"></span></span>
+        <span class="pg-console-head-actions">
+          <span class="pg-console-note" data-ar="المحرر منفصل عن المخرجات" data-en="Editor is separate from output"></span>
+          <button type="button" class="pg-tool pg-tool-sm" id="pg-console-toggle" data-aria-ar="إظهار/إخفاء Console" data-aria-en="Show/Hide console" hidden>
+            <span class="pg-tool-ico" aria-hidden="true">?</span><span class="pg-tool-label" data-ar="Console" data-en="Console"></span>
+          </button>
+        </span>
+      </div>
+      <div class="pg-sql-controls" id="pg-sql-controls" hidden>
+        <div class="pg-sql-controls-row">
+          <label class="pg-sql-label" for="pg-sql-example">SQL</label>
+          <select id="pg-sql-example" class="pg-select pg-sql-select" aria-label="SQL example">
+            <option value="">-- Example --</option>
+            <option value="basic">SELECT / INSERT</option>
+            <option value="join">JOIN</option>
+            <option value="update">UPDATE / DELETE</option>
+            <option value="group">GROUP BY / Aggregate</option>
+            <option value="schema">Schema / ALTER TABLE</option>
+          </select>
+          <button type="button" class="pg-tool pg-tool-sm" id="pg-sql-reset">
+            <span class="pg-tool-ico" aria-hidden="true">↺</span><span class="pg-tool-label" data-ar="إعادة تعيين DB" data-en="Reset DB"></span>
+          </button>
+          <span class="pg-sql-meta" id="pg-sql-meta"></span>
+        </div>
+      </div>
+      <div id="pg-sql-result" class="pg-sql-result" hidden></div>
+      <pre id="output" dir="ltr" tabindex="0" aria-label="Console output" data-aria-ar="مخرجات Console" data-aria-en="Console output"></pre>
+      <div class="pg-stdin-wrap" id="pg-stdin-wrap" hidden>
+        <label for="pg-stdin"><span data-ar="المدخلات (تُقرأ عبر" data-en="Input (read with"></span> <code>readline()</code><span data-ar=")" data-en=")"></span></label>
+        <textarea id="pg-stdin" rows="2" spellcheck="false" autocomplete="off" dir="ltr" data-ph-ar="سطر لكل مدخل..." data-ph-en="One line per input..."></textarea>
+      </div>
+    </section>
+    <section class="pg-preview-wrap" id="pg-preview-wrap" hidden>
+      <div class="pg-console-head pg-preview-head">
+        <span class="pg-console-title"><span class="pg-console-dot is-preview" aria-hidden="true"></span><span data-ar="المعاينة" data-en="Preview"></span></span>
+        <span class="pg-console-head-actions">
+          <button type="button" class="pg-tool pg-tool-sm" id="pg-preview-refresh" data-aria-ar="تحديث المعاينة" data-aria-en="Refresh preview">
+            <span class="pg-tool-ico" aria-hidden="true">?</span><span class="pg-tool-label" data-ar="تحديث المعاينة" data-en="Refresh preview"></span>
+          </button>
+          <button type="button" class="pg-tool pg-tool-sm" id="pg-preview-console" data-aria-ar="Console" data-aria-en="Console">
+            <span class="pg-tool-ico" aria-hidden="true">?</span><span class="pg-tool-label" data-ar="Console" data-en="Console"></span>
+          </button>
+          <button type="button" class="pg-tool pg-tool-sm" id="pg-preview-fullscreen" data-aria-ar="ملء شاشة المعاينة" data-aria-en="Preview fullscreen">
+            <span class="pg-tool-ico" aria-hidden="true">?</span><span class="pg-tool-label" data-ar="ملء الشاشة" data-en="Fullscreen"></span>
+          </button>
+        </span>
+      </div>
+      <iframe id="preview" title="preview" sandbox="allow-scripts"></iframe>
+    </section>
+  </div>
+</main>
+<script src="js/config.js"></script><script src="js/core/reliability.js"></script><script src="js/core/motion.js"></script><script src="js/core/legacy-boot.js"></script><script src="js/supabase-service.js"></script><script src="js/playground.js"></script>
+</body>
+</html>

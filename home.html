@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Code Academy | تعلّم البرمجة</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/home.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="css/motion.css">
+</head>
+<body class="home">
+<div class="rain" aria-hidden="true"></div>
+<header><strong>&lt;/&gt; Code Academy</strong>
+  <span><button class="language-btn" id="lang"></button><button class="language-btn" id="theme">◐</button><a class="btn btn-primary btn-sm" href="auth.html" data-ar="دخول" data-en="Sign in"></a></span></header>
+<section class="hero">
+  <div>
+    <h1 data-ar="اكتب أول سطر، وابنِ مستقبلك" data-en="Write your first line, build your future"></h1>
+    <p data-ar="برمجة لطلاب البكالوريا: اشرح، جرّب، اختبر نفسك." data-en="Programming for baccalaureate students: learn, try, test yourself."></p>
+    <a class="btn btn-primary" href="auth.html?mode=register" data-ar="ابدأ الآن" data-en="Get started"></a>
+    <a class="btn btn-outline" href="visualizer.html" data-ar="شاهد الكود يعمل" data-en="Watch code run"></a>
+  </div>
+  <div class="window" dir="ltr"><i></i><i></i><i></i><pre><code id="typed"></code><b class="caret"></b></pre></div>
+</section>
+<section class="reveal cube-wrap" aria-hidden="true"><div class="cube"><span>HTML</span><span>CSS</span><span>JS</span><span>{ }</span><span>&lt;/&gt;</span><span>=&gt;</span></div></section>
+<section class="cards">
+  <article class="panel reveal"><h3 data-ar="محرر أكواد" data-en="Code editor"></h3><p data-ar="اكتب وشغّل من المتصفح." data-en="Write and run in the browser."></p></article>
+  <article class="panel reveal"><h3 data-ar="تتبّع خطوة بخطوة" data-en="Step-by-step tracing"></h3><p data-ar="شاهد المتغيرات وهي تتغير." data-en="Watch variables change."></p></article>
+  <article class="panel reveal"><h3 data-ar="اختبارات ونقاط" data-en="Exams and XP"></h3><p data-ar="نتيجة فورية وشارات وترتيب." data-en="Instant results, badges and ranking."></p></article>
+</section>
+<section class="reveal"><h2 data-ar="رحلتك" data-en="Your journey"></h2>
+  <ol class="journey"><li data-ar="الأساسيات" data-en="Basics"></li><li data-ar="التدريب" data-en="Practice"></li><li data-ar="الاختبار" data-en="Testing"></li><li data-ar="مشروعك" data-en="Your project"></li></ol></section>
+<section class="reveal" id="courses" hidden><h2 data-ar="الكورسات" data-en="Courses"></h2><div class="cards" id="courseList"></div></section>
+<script src="js/config.js"></script><script src="js/core/reliability.js"></script><script src="js/core/motion.js"></script><script src="js/core/legacy-boot.js"></script><script src="js/supabase-service.js"></script><script src="js/home.js"></script>
+</body>
+</html>

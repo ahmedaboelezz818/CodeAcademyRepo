@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Code Academy | Visualizer</title>
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/acorn@8.14.0/dist/acorn.js"></script>
+</head>
+<body class="auth-body">
+<main class="panel play-page">
+  <div class="play-bar">
+    <a class="language-btn" href="playground.html" data-ar="معمل الأكواد" data-en="Playground"></a>
+    <select id="example"></select>
+    <button class="btn btn-primary btn-sm" id="start" data-ar="تحليل الكود" data-en="Trace code"></button>
+    <button class="language-btn" id="lang"></button>
+  </div>
+  <textarea id="code" class="trace-input" dir="ltr" spellcheck="false"></textarea>
+  <div class="play-bar">
+    <button class="btn btn-outline btn-sm" id="prev" data-ar="السابق" data-en="Previous"></button>
+    <button class="btn btn-outline btn-sm" id="play"></button>
+    <button class="btn btn-outline btn-sm" id="next" data-ar="التالي" data-en="Next"></button>
+    <button class="btn btn-outline btn-sm" id="reset" data-ar="من البداية" data-en="Reset"></button>
+    <select id="speed"><option value="1600">0.5×</option><option value="800" selected>1×</option><option value="350">2×</option></select>
+  </div>
+  <p id="note" role="status"></p>
+  <pre id="lines" class="trace-lines" dir="ltr"></pre>
+  <div id="stack" dir="ltr"></div>
+  <pre id="output" dir="ltr"></pre>
+</main>
+<script src="js/tracer.js"></script><script src="js/visualizer.js"></script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#071c18">
+  <meta name="description" content="Code Academy — تسجيل الدخول. Learn. Build. Master.">
+  <title>Code Academy | Sign in</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/app.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="css/motion.css">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+</head>
+<body class="auth-body">
+  <main class="auth-layout">
+    <section class="auth-brand">
+      <div>
+        <a class="brand" href="index.html">
+          <span class="brand-mark" aria-hidden="true"><img class="brand-logo" src="assets/logo-icon.svg" alt="" width="36" height="36" draggable="false"></span>
+          <span class="brand-text"><strong>Code Academy</strong><small>Learn · Build · Master</small></span>
+        </a>
+        <h1 data-i18n-title></h1>
+        <p data-i18n-sub></p>
+      </div>
+      <div class="auth-points">
+        <span data-i18n-point="one"></span>
+        <span data-i18n-point="two"></span>
+        <span data-i18n-point="three"></span>
+      </div>
+      <p class="auth-note" data-i18n-foot></p>
+    </section>
+
+    <section class="auth-panel">
+      <div class="auth-tools">
+        <button class="btn btn-ghost btn-sm" id="lang" type="button">EN</button>
+        <button class="btn btn-ghost btn-sm" id="theme" type="button" aria-label="Theme">◐</button>
+      </div>
+
+      <div id="live-note" class="callout" hidden data-i18n-live-note></div>
+
+      <div>
+        <h2 id="title"></h2>
+        <p id="subtitle" class="muted small"></p>
+      </div>
+
+      <form id="form" class="auth-form" novalidate>
+        <label class="field" data-f="name">
+          <span data-i18n-label="name"></span>
+          <input name="name" autocomplete="name" maxlength="80">
+        </label>
+        <label class="field" data-f="email">
+          <span data-i18n-label="email"></span>
+          <input name="email" type="email" autocomplete="email" dir="ltr">
+        </label>
+        <label class="field" data-f="password">
+          <span data-i18n-label="password"></span>
+          <input name="password" type="password" dir="ltr">
+        </label>
+        <p id="msg" class="small" role="status" aria-live="polite"></p>
+        <button class="btn btn-primary full-width" id="submit" type="submit"></button>
+      </form>
+
+      <nav class="auth-links" id="links"></nav>
+      <a class="btn btn-ghost full-width" href="index.html" id="continue" hidden></a>
+      <p class="auth-note" data-i18n-disclaimer></p>
+    </section>
+  </main>
+
+  <script src="js/config.js"></script><script src="js/core/reliability.js"></script><script src="js/core/motion.js"></script><script src="js/core/legacy-boot.js"></script>
+  <script src="js/core/util.js"></script>
+  <script src="js/core/icons.js"></script>
+  <script src="js/core/prefs.js"></script>
+  <script src="js/core/store.js"></script>
+  <script src="js/core/supa.js"></script>
+  <script src="js/core/session.js"></script>
+  <script src="js/auth.js"></script>
+</body>
+</html>

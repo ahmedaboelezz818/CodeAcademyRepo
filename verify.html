@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Code Academy | Verify Certificate</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+body{margin:0;background:#0b1412;color:#e8f5f0;font-family:Cairo,system-ui,sans-serif;min-height:100vh;display:grid;place-items:center;padding:24px}
+.card{max-width:760px;width:100%;background:#12201c;border:1px solid rgba(0,230,160,.18);border-radius:20px;padding:28px}
+.ok{color:#7fe7c7}.bad{color:#ff9b9b}.muted{color:#9ab8ad}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:18px}
+.box{padding:12px;border-radius:12px;background:rgba(255,255,255,.03)}
+.k{font-size:12px;color:#9ab8ad}.v{font-weight:700;margin-top:4px}
+</style>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+</head>
+<body>
+  <div class="card">
+    <div class="muted" style="font-weight:700">Code Academy</div>
+    <h1 style="margin:8px 0 6px">التحقق من الشهادة</h1>
+    <p class="muted" id="status">جارٍ التحقق...</p>
+    <div id="result" hidden>
+      <h2 id="validity" class="ok">شهادة صالحة ✅</h2>
+      <div class="row">
+        <div class="box"><div class="k">اسم الطالب</div><div class="v" id="studentName"></div></div>
+        <div class="box"><div class="k">الكورس</div><div class="v" id="courseTitle"></div></div>
+        <div class="box"><div class="k">المدرس</div><div class="v" id="instructorName"></div></div>
+        <div class="box"><div class="k">تاريخ الإتمام</div><div class="v" id="completedAt"></div></div>
+        <div class="box"><div class="k">تاريخ الإصدار</div><div class="v" id="issuedAt"></div></div>
+        <div class="box"><div class="k">رقم الشهادة</div><div class="v" id="certId"></div></div>
+      </div>
+    </div>
+  </div>
+<script src="js/config.js"></script>
+<script>
+(async function(){
+  const code = new URLSearchParams(location.search).get('code') || '';
+  const status = document.getElementById('status');
+  const fmt = (d) => d ? new Date(d).toLocaleDateString('ar-EG', {year:'numeric',month:'long',day:'numeric'}) : '-';
+  if(!code){ status.textContent='لم يتم توفير رمز تحقق.'; status.className='bad'; return; }
+  try{
+    if(!window.supabase || !window.CA_CONFIG || !CA_CONFIG.supabaseUrl){ status.textContent='إعدادات Supabase غير متاحة.'; status.className='bad'; return; }
+    const db = window.supabase.createClient(CA_CONFIG.supabaseUrl, CA_CONFIG.supabaseAnonKey, { auth: { storageKey: 'ca-auth-token', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+    const { data, error } = await db.rpc('verify_certificate', { p_code: code });
+    const cert = !error && Array.isArray(data) ? data[0] : null;
+    if(!cert){ status.textContent='لم يتم العثور على شهادة بهذا الرمز.'; status.className='bad'; return; }
+    status.textContent='تم التحقق من الشهادة بنجاح.';
+    status.className='ok';
+    document.getElementById('result').hidden=false;
+    document.getElementById('studentName').textContent = cert.student_name || '-';
+    document.getElementById('courseTitle').textContent = cert.course_title || '-';
+    document.getElementById('instructorName').textContent = cert.instructor_name || 'إدارة Code Academy';
+    document.getElementById('completedAt').textContent = fmt(cert.completed_at);
+    document.getElementById('issuedAt').textContent = fmt(cert.issued_at);
+    document.getElementById('certId').textContent = cert.certificate_number || '-';
+  } catch(e){ console.error(e); status.textContent='حدث خطأ أثناء التحقق.'; status.className='bad'; }
+})();
+</script>
+</body>
+</html>

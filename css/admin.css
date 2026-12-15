@@ -1,0 +1,15 @@
+.admin{display:flex;min-height:100vh;overflow-x:clip}
+.admin aside{width:220px;flex-shrink:0;padding:18px 12px;border-inline-end:1px solid var(--border);display:flex;flex-direction:column;gap:12px}
+.admin nav{display:flex;flex-direction:column;gap:4px}.admin nav button,.admin nav a{text-align:start;padding:9px 12px;border:0;border-radius:9px;background:none;color:var(--text);cursor:pointer}
+.admin nav .on{background:var(--primary-soft);color:var(--primary)}
+.admin main{flex:1;min-width:0;padding:22px;animation:in .4s}
+.admin .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:12px 0}
+.admin .stats b{display:block;font-size:28px;color:var(--primary)}
+.admin .bars{display:flex;gap:10px;align-items:flex-end;height:150px}.bars div{flex:1;text-align:center;min-width:0}
+.bars i{display:block;background:var(--primary);border-radius:6px 6px 0 0;transform-origin:bottom;animation:grow .7s}
+.admin .item{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.admin input,.admin textarea,.admin select{background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px;max-width:100%}
+.admin label{display:block;margin:10px 0}.admin label>*{display:block;width:100%}
+@keyframes in{from{opacity:0;transform:translateY(12px)}}@keyframes grow{from{transform:scaleY(0)}}
+@media(max-width:700px){.admin{flex-direction:column}.admin aside{width:100%}.admin nav{flex-direction:row;flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.admin *{animation:none!important}}
