@@ -146,12 +146,71 @@ CA.util = (() => {
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+  const T = (ar, en) => {
+    try {
+      if (window.CA && typeof window.CA.t === "function") return window.CA.t(ar, en);
+    } catch { /* noop */ }
+    return document.documentElement.lang === "en" ? en : ar;
+  };
+
+  /** Safe inline markdown: **bold**, ==mark==, `code`, [label](url).
+      Built with DOM APIs only (never innerHTML). */
+  function appendInline(parent, text) {
+    const src = String(text ?? "");
+    const pattern = /(\*\*[^*\n]+\*\*|==[^=\n]+==|`[^`\n]+`|\[[^\]\n]+\]\([^)\n]+\))/g;
+    let last = 0;
+    let match;
+    while ((match = pattern.exec(src))) {
+      if (match.index > last) parent.append(document.createTextNode(src.slice(last, match.index)));
+      const token = match[0];
+      if (token.startsWith("**")) {
+        const strong = el("strong", { class: "rt-strong" });
+        appendInline(strong, token.slice(2, -2));
+        parent.append(strong);
+      } else if (token.startsWith("==")) {
+        parent.append(el("mark", { class: "rt-mark", text: token.slice(2, -2) }));
+      } else if (token.startsWith("`")) {
+        parent.append(el("code", { class: "rt-inline-code", dir: "ltr", text: token.slice(1, -1) }));
+      } else {
+        const parts = token.match(/^\[([^\]]+)\]\(([^)\n]+)\)$/);
+        const label = parts ? parts[1] : token;
+        const rawHref = parts ? parts[2].trim() : "";
+        const href = rawHref.startsWith("#") ? rawHref : safeUrl(rawHref);
+        if (href) {
+          const link = el("a", { class: "rt-link", href });
+          if (!href.startsWith("#")) { link.target = "_blank"; link.rel = "noopener noreferrer"; }
+          appendInline(link, label);
+          parent.append(link);
+        } else {
+          parent.append(document.createTextNode(label));
+        }
+      }
+      last = match.index + token.length;
+    }
+    if (last < src.length) parent.append(document.createTextNode(src.slice(last)));
+  }
+
+  function inlineEl(tag, props, text) {
+    const node = el(tag, { dir: "auto", ...props });
+    appendInline(node, text);
+    return node;
+  }
+
   /** Parse a deliberately small, safe subset of markdown into DOM. Never uses innerHTML. */
   function richText(source, options = {}) {
     const wrap = el("div", { class: "rich" });
     const lines = String(source || "").replace(/\r/g, "").split("\n");
+    const lessonKey = options.lessonId || options.key || "";
     let i = 0;
     let list = null;
+
+    function readRawBlock() {
+      const body = [];
+      while (i < lines.length && !lines[i].startsWith(":::end")) { body.push(lines[i]); i += 1; }
+      if (lines[i]?.startsWith(":::end")) i += 1;
+      return body;
+    }
+
     while (i < lines.length) {
       const line = lines[i];
       if (line.startsWith(":::code")) {
@@ -187,6 +246,7 @@ CA.util = (() => {
             lang: lang || "javascript",
             lines: explanations,
             output: output.join("\n"),
+            runnable: true,
             animate: true,
             autoStart: true
           }));
@@ -196,26 +256,76 @@ CA.util = (() => {
         list = null;
         continue;
       }
-      if (line.startsWith(":::quiz")) {
-        // The inline "quick check" box was removed from lessons. Old curriculum
-        // files still carry :::quiz blocks, so skip them silently without rendering.
+      if (line.startsWith(":::")) {
+        const header = line.slice(3).trim();
+        const kind = (header.split(/\s+/)[0] || "").toLowerCase();
+        const title = header.slice(kind.length).trim();
         i += 1;
-        while (i < lines.length && !lines[i].startsWith(":::end")) i += 1;
-        if (lines[i]?.startsWith(":::end")) i += 1;
+        const body = readRawBlock();
         list = null;
-        continue;
-      }
-      if (line.startsWith(":::activity")) {
-        const body = [];
-        i += 1;
-        while (i < lines.length && !lines[i].startsWith(":::end")) {
-          body.push(lines[i]);
-          i += 1;
+        if (kind === "quiz") {
+          // Inline "quick check" quizzes are intentionally not rendered on
+          // lesson pages (removed per product decision). The block is still
+          // consumed so parsing continues correctly.
+        } else if (kind === "activity") {
+          if (window.CA?.learn?.activity) wrap.append(CA.learn.activity(body.join("\n"), { lessonId: lessonKey }));
+          else wrap.append(el("p", { class: "callout", text: body.join(" ") }));
+        } else if (["note", "info", "tip", "warn", "warning", "example"].includes(kind)) {
+          const tone = kind === "warning" ? "warn" : kind;
+          const labels = {
+            note: T("ملاحظة", "Note"),
+            info: T("معلومة", "Info"),
+            tip: T("نصيحة", "Tip"),
+            warn: T("تحذير", "Warning"),
+            example: T("مثال", "Example")
+          };
+          const box = el("aside", { class: `rt-callout rt-${tone}`, role: "note" });
+          box.append(el("div", { class: "rt-callout-head" }, el("span", { class: "rt-callout-title", text: title || labels[tone] })));
+          box.append(richText(body.join("\n"), options));
+          wrap.append(box);
+        } else if (kind === "details" || kind === "hint" || kind === "solution") {
+          const details = el("details", { class: `rt-details rt-${kind}` });
+          const defaultTitle = kind === "hint"
+            ? T("إظهار التلميح", "Show hint")
+            : kind === "solution"
+              ? T("إظهار الحل", "Show solution")
+              : T("شرح إضافي", "More explanation");
+          const summary = el("summary", { class: "rt-details-summary" });
+          appendInline(summary, title || defaultTitle);
+          details.append(summary, richText(body.join("\n"), options));
+          wrap.append(details);
+        } else if (kind === "steps") {
+          const steps = body.map((row) => row.replace(/^\s*(?:[-*]|\d+[.)])\s+/, "").trim()).filter(Boolean);
+          if (steps.length) {
+            const box = el("div", { class: "rt-steps", "data-rt-steps": "1" });
+            const countEl = el("span", { class: "rt-steps-count", text: `0/${steps.length}` });
+            box.append(el("div", { class: "rt-steps-head" },
+              el("span", { class: "rt-steps-title", text: title || T("خطوات الحل", "Solution steps") }),
+              countEl));
+            const listEl = el("ol", { class: "rt-steps-list" });
+            const nodes = steps.map((step) => {
+              const li = inlineEl("li", { class: "rt-step", hidden: true }, step);
+              listEl.append(li);
+              return li;
+            });
+            let shown = 0;
+            const nextBtn = el("button", { class: "btn btn-ghost btn-sm rt-steps-next", type: "button", text: T("إظهار الخطوة التالية", "Show next step") });
+            const allBtn = el("button", { class: "btn btn-ghost btn-sm rt-steps-all", type: "button", text: T("إظهار الكل", "Show all") });
+            function reveal(next) {
+              shown = Math.max(0, Math.min(steps.length, next));
+              nodes.forEach((li, idx) => { li.hidden = idx >= shown; });
+              countEl.textContent = `${shown}/${steps.length}`;
+              nextBtn.disabled = shown >= steps.length;
+              allBtn.disabled = shown >= steps.length;
+              if (shown >= steps.length) nextBtn.textContent = T("اكتملت الخطوات", "All steps shown");
+            }
+            nextBtn.addEventListener("click", () => reveal(shown + 1));
+            allBtn.addEventListener("click", () => reveal(steps.length));
+            box.append(listEl, el("div", { class: "rt-steps-actions" }, nextBtn, allBtn));
+            reveal(0);
+            wrap.append(box);
+          }
         }
-        if (lines[i]?.startsWith(":::end")) i += 1;
-        if (window.CA?.learn?.activity) wrap.append(CA.learn.activity(body.join("\n")));
-        else wrap.append(el("p", { class: "callout", text: body.join(" ") }));
-        list = null;
         continue;
       }
       if (line.startsWith("```")) {
@@ -227,7 +337,7 @@ CA.util = (() => {
         const codeText = code.join("\n");
         if (window.CA?.code?.createBlock) {
           // Live typed example with highlighting, line numbers, speed and copy controls.
-          wrap.append(CA.code.createBlock({ code: codeText, lang: lang || "javascript", animate: true, autoStart: true }));
+          wrap.append(CA.code.createBlock({ code: codeText, lang: lang || "javascript", runnable: true, animate: true, autoStart: true }));
         } else {
           wrap.append(el("div", { class: "code-block" },
             el("div", { class: "code-head" }, el("span", { text: lang || "code" }), el("button", {
@@ -242,24 +352,25 @@ CA.util = (() => {
         list = null;
         continue;
       }
-      if (/^###\s/.test(line)) { wrap.append(el("h3", { text: line.slice(4) })); list = null; i += 1; continue; }
-      if (/^##\s/.test(line)) { wrap.append(el("h2", { text: line.slice(3) })); list = null; i += 1; continue; }
-      if (/^#\s/.test(line)) { wrap.append(el("h2", { text: line.slice(2) })); list = null; i += 1; continue; }
-      if (/^>\s?/.test(line)) { wrap.append(el("p", { class: "callout", text: line.replace(/^>\s?/, "") })); list = null; i += 1; continue; }
+      if (/^###\s/.test(line)) { wrap.append(inlineEl("h3", {}, line.slice(4))); list = null; i += 1; continue; }
+      if (/^##\s/.test(line)) { wrap.append(inlineEl("h2", {}, line.slice(3))); list = null; i += 1; continue; }
+      if (/^#\s/.test(line)) { wrap.append(inlineEl("h2", {}, line.slice(2))); list = null; i += 1; continue; }
+      if (/^>\s?/.test(line)) { wrap.append(inlineEl("p", { class: "callout" }, line.replace(/^>\s?/, ""))); list = null; i += 1; continue; }
       if (/^[-*]\s/.test(line)) {
-        if (!list) { list = el("ul"); wrap.append(list); }
-        list.append(el("li", { text: line.slice(2) }));
+        if (!list || list.tagName !== "UL") { list = el("ul"); wrap.append(list); }
+        list.append(inlineEl("li", {}, line.slice(2)));
         i += 1;
         continue;
       }
       if (/^\d+\.\s/.test(line)) {
         if (!list || list.tagName !== "OL") { list = el("ol"); wrap.append(list); }
-        list.append(el("li", { text: line.replace(/^\d+\.\s/, "") }));
+        list.append(inlineEl("li", {}, line.replace(/^\d+\.\s/, "")));
         i += 1;
         continue;
       }
       if (line.trim() === "") { list = null; i += 1; continue; }
-      wrap.append(el("p", { text: line }));
+      if (/^---+$/.test(line.trim())) { wrap.append(el("hr", { class: "rt-hr" })); list = null; i += 1; continue; }
+      wrap.append(inlineEl("p", {}, line));
       list = null;
       i += 1;
     }

@@ -63,8 +63,16 @@ CA.liveApi = (() => {
   return api;
 })();
 
-/* Only replace the demo API when real credentials are present AND the Supabase SDK
-   loaded. With the shipped config this branch never runs. */
-if (CA.isLive()) {
-  CA.api = CA.liveApi;
+/* Keep the selected API adapter in sync with the actual mode. api.js sets
+   CA.api to the demo adapter immediately; when the Supabase SDK is (or becomes)
+   available, the live adapter must take over, and the reverse. The DOMContentLoaded
+   hook makes this independent of script order. */
+const applyApiAdapter = function () {
+  if (CA.isLive() && CA.liveApi) CA.api = CA.liveApi;
+  else if (CA.demoApi) CA.api = CA.demoApi;
+};
+CA.applyApiAdapter = applyApiAdapter;
+if (typeof document !== "undefined" && document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", applyApiAdapter, { once: true });
 }
+applyApiAdapter();

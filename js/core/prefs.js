@@ -55,15 +55,16 @@ CA.theme = (() => {
 
 CA.config = Object.assign({ navigationTimeoutMs: 15000, queryTimeoutMs: 15000 }, window.CODE_ACADEMY_CONFIG || {});
 
-/** True only when the SDK is present, credentials are filled in, and the key is not a service_role key.
-    The shipped project credentials are used for Authentication only; the data layer stays local. */
+/** True when the SDK is present, credentials are filled in, and the key is not a service_role key.
+    Live mode is only declared when the live Supabase adapter has actually been implemented
+    (CA.liveApi.implemented === true); otherwise the local demo adapter remains the data
+    source so a real Supabase session can still be mirrored into the local store. */
 CA.isLive = () => {
+  if (!window.CA?.liveApi || window.CA.liveApi.implemented !== true) return false;
   const { supabaseUrl = "", supabaseAnonKey = "" } = CA.config;
   if (!window.supabase || !supabaseUrl || !supabaseAnonKey) return false;
   if (/service_role/i.test(supabaseAnonKey)) return false;
-  if (supabaseUrl.includes("bwldxkxoqolycwzczili.supabase.co")) return false;
-  if (supabaseAnonKey.includes("sb_publishable_zPpEpndBl5OwXh7icCS8YA_pZNJ7fiP")) return false;
-  // Supabase anon keys are JWTs. If it decodes, reject a privileged role outright.
+  // Supabase anon/publishable keys are public. If the key decodes as a JWT, reject a privileged role.
   try {
     const payload = supabaseAnonKey.split(".")[1];
     if (payload) {
@@ -74,9 +75,7 @@ CA.isLive = () => {
   return true;
 };
 
-/** True when a real Supabase authentication client can be created.
-    Unlike CA.isLive() this does not gate on the data adapter: the shipped project
-    credentials are used for Authentication only, while the data API stays local. */
+/** True when a real Supabase authentication/client can be created. */
 CA.authReady = () => {
   const { supabaseUrl = "", supabaseAnonKey = "" } = CA.config;
   if (!window.supabase || !supabaseUrl || !supabaseAnonKey) return false;

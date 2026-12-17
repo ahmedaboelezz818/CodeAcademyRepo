@@ -116,6 +116,7 @@ CA.code = (() => {
   };
 
   const RUN_LANGUAGES = new Set(["javascript", "html", "css", "python", "cpp"]);
+  let blockSeq = 0;
 
   const KW_SETS = {};
   for (const [key, value] of Object.entries(KEYWORDS)) {
@@ -530,6 +531,9 @@ CA.code = (() => {
     const reduce = reduceMotion();
     const explanations = Array.isArray(options.lines) ? options.lines.map((line) => String(line ?? "")) : [];
     const expectedOutput = String(options.output ?? "").replace(/\r\n?/g, "\n").trim();
+    const hasDetail = explanations.length > 0 || !!expectedOutput;
+    blockSeq += 1;
+    const detailId = `cw-detail-${blockSeq}`;
     let activeIndex = 0;
 
     let speed = Number(options.speed) > 0 ? Number(options.speed) : preferredSpeed();
@@ -596,6 +600,15 @@ CA.code = (() => {
     }, SPEEDS.map((rate) => new Option(`${rate}×`, String(rate), false, rate === speed)));
     speedSelect.value = String(SPEEDS.includes(speed) ? speed : 1);
 
+    const detailToggle = hasDetail ? el("button", {
+      class: "cw-btn cw-detail-toggle",
+      type: "button",
+      "aria-expanded": "true",
+      "aria-controls": detailId,
+      "aria-label": T("إخفاء الشرح والناتج", "Hide explanation and output"),
+      title: T("إخفاء الشرح والناتج", "Hide explanation and output")
+    }, icon("info"), el("span", { class: "cw-toggle-label", text: T("إخفاء الشرح", "Hide details") })) : null;
+
     const tools = el("div", { class: "cw-tools", role: "group", "aria-label": T("أدوات الكود", "Code tools") },
       stateBadge,
       modeSelect,
@@ -605,6 +618,7 @@ CA.code = (() => {
       allBtn,
       typingBtn,
       copyBtn,
+      detailToggle,
       canRun ? el("button", {
         class: "cw-btn cw-run",
         type: "button",
@@ -634,7 +648,7 @@ CA.code = (() => {
           el("pre", { class: "cw-output-pre", dir: "ltr" }, el("code", { text: expectedOutput })))
       : null;
     const detail = (explainPanel || outputPanel)
-      ? el("div", { class: "cw-detail", hidden: false }, outputPanel, explainPanel)
+      ? el("div", { class: "cw-detail", id: detailId, hidden: false }, outputPanel, explainPanel)
       : null;
 
     const root = el("div", {
@@ -643,6 +657,22 @@ CA.code = (() => {
       "data-lang": lang,
       "aria-label": `${filename} — ${langLabel(lang)}`
     }, head, scroller, detail);
+
+    function setDetailOpen(open) {
+      if (!detail || !detailToggle) return;
+      detail.hidden = !open;
+      root.classList.toggle("is-detail-collapsed", !open);
+      detailToggle.setAttribute("aria-expanded", open ? "true" : "false");
+      const label = open ? T("إخفاء الشرح", "Hide details") : T("عرض الشرح", "Show details");
+      detailToggle.setAttribute("aria-label", label);
+      detailToggle.title = label;
+      const textNode = detailToggle.querySelector(".cw-toggle-label");
+      if (textNode) textNode.textContent = label;
+      detailToggle.classList.toggle("is-off", !open);
+    }
+    if (detailToggle) detailToggle.addEventListener("click", () => {
+      setDetailOpen(!!detail?.hidden);
+    });
 
     /* ------------------------------------------------------------- rendering */
 
@@ -1000,7 +1030,8 @@ CA.code = (() => {
     all: '<polyline points="4 17 10 11 4 5"/><polyline points="12 17 18 11 12 5"/>',
     copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
     run: '<polygon points="5 3 19 12 5 21 5 3"/>',
-    typing: '<polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/>'
+    typing: '<polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/>',
+    info: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>'
   };
 
   function icon(name) {

@@ -80,8 +80,6 @@ CA.pages.lesson = (() => {
     const completeBox = el("div", { class: "complete-box", id: "lesson-complete-box" });
     const outlineHost = el("div", { class: "outline" });
     const navHost = el("div", { class: "lesson-nav" });
-    const sideProgressBadge = el("span", { class: "badge badge-soft" });
-    const sideStatusValue = el("span");
     const quizSection = el("section", { class: "lesson-quiz-section", id: "lesson-quizzes", "aria-label": t("اختبار الدرس", "Lesson quiz") });
     const quizSectionHost = el("div", { class: "stack-lg" });
     quizSection.append(quizSectionHost);
@@ -239,7 +237,8 @@ CA.pages.lesson = (() => {
     async function tryIssueCertificateIfComplete() {
       try {
         const courseNow = await CA.api.getCourse(data.course.id);
-        const lessons = courseNow?.modules?.flatMap(m => m.lessons || []) || [];
+        const computedModules = Array.isArray(courseNow?.instructions) ? courseNow.instructions : (Array.isArray(courseNow?.modules) ? courseNow.modules : []);
+        const lessons = computedModules.flatMap(m => m.lessons || []) || [];
         const allDone = lessons.length > 0 && lessons.every(l => l.done);
         if (!allDone) return null;
         const client = window.CA?.supabase?.get?.();
@@ -366,14 +365,13 @@ CA.pages.lesson = (() => {
     }
 
     /* ------------------------------------------------------------------- notes */
-    const notesSection = el("section", { class: "lesson-section", id: "lesson-notes", "data-lesson-section": "notes" },
+    const notesSection = el("section", { class: "lesson-section lesson-notes", id: "lesson-notes", "data-lesson-section": "notes" },
       sectionLabel(t("دفتر التعلّم", "Learning notebook"), "notebook"),
-      el("div", { class: "card" },
-        el("div", { class: "card-head" },
-          el("div", null, el("h2", { text: t("ملاحظاتي", "My notes") })),
+      el("div", { class: "lesson-notes-box" },
+        el("div", { class: "lesson-notes-head" },
+          el("span", { class: "muted tiny", text: t("تُحفظ الملاحظات تلقائيًا بعد التوقف عن الكتابة.", "Notes save automatically when you stop typing.") }),
           noteStatus),
-        noteArea,
-        el("p", { class: "muted tiny", style: { marginBlockStart: "6px" }, text: t("تُحفظ الملاحظات تلقائيًا بعد التوقف عن الكتابة.", "Notes save automatically when you stop typing.") })));
+        noteArea));
     sections.push(notesSection);
 
     /* ------------------------------------------------------------- outline / nav */
@@ -398,24 +396,83 @@ CA.pages.lesson = (() => {
     function renderNav() {
       const prev = data.prev;
       const next = data.next;
-      const items = [
-        prev
-          ? el("a", { class: "btn btn-ghost", href: `#/lessons/${prev.id}` }, icon(CA.i18n.isAr() ? "arrowRight" : "arrowLeft", 15), el("span", { class: "clamp-1", text: CA.pick(prev.title) }))
-          : el("span"),
-        next
-          ? el("a", { class: "btn btn-primary", href: `#/lessons/${next.id}` }, el("span", { class: "clamp-1", text: CA.pick(next.title) }), icon(CA.i18n.isAr() ? "arrowLeft" : "arrowRight", 15))
-          : (data.lessonPassed
-            ? el("a", { class: "btn btn-primary", href: `#/courses/${course.id}` }, t("أنهيت الكورس 🎉", "Course finished 🎉"))
-            : el("span", { class: "badge badge-soft", text: t("الدرس التالي يُفتح بعد اجتياز الاختبار", "Next lesson unlocks after passing the quiz") }))
-      ];
+      const nextMeta = data.nextLessonMeta;
+      const arrowBack = CA.i18n.isAr() ? "arrowRight" : "arrowLeft";
+      const arrowFwd = CA.i18n.isAr() ? "arrowLeft" : "arrowRight";
+      const items = [];
+
+      items.push(prev
+        ? el("a", { class: "lesson-nav-card prev is-open", href: `#/lessons/${prev.id}` },
+          icon(arrowBack, 16),
+          el("span", { class: "lesson-nav-copy" },
+            el("span", { class: "lesson-nav-kicker", text: t("الدرس السابق", "Previous lesson") }),
+            el("strong", { class: "lesson-nav-title", text: CA.pick(prev.title) })))
+        : el("span", { class: "lesson-nav-card prev is-disabled", "aria-disabled": "true" },
+          el("span", { class: "lesson-nav-copy" },
+            el("span", { class: "lesson-nav-kicker", text: t("الدرس السابق", "Previous lesson") }),
+            el("strong", { class: "lesson-nav-title", text: t("بداية المسار", "Start of the path") }))));
+
+      if (next) {
+        items.push(el("a", { class: "lesson-nav-card next is-open", href: `#/lessons/${next.id}` },
+          el("span", { class: "lesson-nav-copy" },
+            el("span", { class: "lesson-nav-kicker", text: t("الدرس التالي", "Next lesson") }),
+            el("strong", { class: "lesson-nav-title", text: CA.pick(next.title) }),
+            el("span", { class: "lesson-nav-state is-available" }, icon("checkCircle", 12), t("متاح الآن", "Available now"))),
+          icon(arrowFwd, 16)));
+      } else if (data.lessonPassed) {
+        items.push(el("a", { class: "lesson-nav-card next is-done", href: `#/courses/${course.id}` },
+          el("span", { class: "lesson-nav-copy" },
+            el("span", { class: "lesson-nav-kicker", text: t("اكتمل المسار", "Path complete") }),
+            el("strong", { class: "lesson-nav-title", text: t("أنهيت الكورس 🎉", "Course finished 🎉") }),
+            el("span", { class: "lesson-nav-state is-complete" }, icon("checkCircle", 12), t("مكتمل", "Completed"))),
+          icon(arrowFwd, 16)));
+      } else if (nextMeta) {
+        const unlocked = !!nextMeta.unlocked;
+        if (unlocked) {
+          items.push(el("a", { class: "lesson-nav-card next is-open", href: `#/lessons/${nextMeta.id}` },
+            el("span", { class: "lesson-nav-copy" },
+              el("span", { class: "lesson-nav-kicker", text: t("الدرس التالي", "Next lesson") }),
+              el("strong", { class: "lesson-nav-title", text: CA.pick(nextMeta.title) }),
+              el("span", { class: "lesson-nav-state is-available" }, icon("checkCircle", 12), t("متاح الآن", "Available now"))),
+            icon(arrowFwd, 16)));
+        } else {
+          items.push(el("span", { class: "lesson-nav-card next is-locked", "aria-disabled": "true" },
+            el("span", { class: "lesson-nav-copy" },
+              el("span", { class: "lesson-nav-kicker", text: t("الدرس التالي", "Next lesson") }),
+              el("strong", { class: "lesson-nav-title", text: CA.pick(nextMeta.title) }),
+              el("span", { class: "lesson-nav-state is-locked" }, icon("lock", 12), t("مقفل — يُفتح بعد اجتياز الاختبار", "Locked — unlocks after passing the quiz")))));
+        }
+      } else {
+        items.push(el("span", { class: "lesson-nav-card next is-disabled", "aria-disabled": "true" },
+          el("span", { class: "lesson-nav-copy" },
+            el("span", { class: "lesson-nav-kicker", text: t("الدرس التالي", "Next lesson") }),
+            el("strong", { class: "lesson-nav-title", text: t("نهاية الكورس", "End of course") }))));
+      }
       navHost.replaceChildren(...items);
     }
 
-    let sideProgressFillNode = null;
+    const unitProgress = data.moduleProgress || { completed: 0, total: 0, progress: 0 };
+    const initialUnitPct = Number(unitProgress.progress) || 0;
+    const unitProgressBadge = el("span", { class: "badge badge-soft", text: `${initialUnitPct}%` });
+    const unitProgressFill = el("span", { style: { width: `${initialUnitPct}%` } });
+    const unitProgressMeta = el("span", { class: "lesson-progress-meta" });
+    const courseProgressBadge = el("span", { class: "lesson-course-pct", text: `${Number(course.progress) || 0}%` });
+    const courseProgressFill = el("span", { style: { width: `${Number(course.progress) || 0}%` } });
+    const sideStatusValue = el("span");
+
     function renderSide() {
-      const card = data.course || {};
-      sideProgressBadge.textContent = `${card.progress ?? 0}%`;
-      if (sideProgressFillNode) sideProgressFillNode.style.width = `${card.progress ?? 0}%`;
+      const unitP = data.moduleProgress || {};
+      const cardData = data.course || {};
+      const unitPct = Number(unitP.progress) || 0;
+      const coursePct = Number(cardData.progress) || 0;
+      unitProgressBadge.textContent = `${unitPct}%`;
+      unitProgressFill.style.width = `${unitPct}%`;
+      unitProgressMeta.textContent = `${unitP.completed ?? 0}/${unitP.total ?? 0} ${t("دروس مكتملة", "lessons done")}`;
+      courseProgressBadge.textContent = `${coursePct}%`;
+      courseProgressFill.style.width = `${coursePct}%`;
+      if (stripFill) stripFill.style.width = `${unitPct}%`;
+      if (stripPct) stripPct.textContent = `${unitPct}%`;
+      if (stripTrack) stripTrack.setAttribute("aria-valuenow", String(unitPct));
       const statusLabel = data.lessonPassed
         ? t("مكتمل واجتاز الاختبار", "Completed & passed")
         : data.contentCompleted
@@ -441,31 +498,35 @@ CA.pages.lesson = (() => {
     }
 
     function renderFalseIntroHint() {
-      // Keep the page subtitle in sync when course progress changes.
+      // Keep the page subtitle in sync when unit/course progress changes.
       const subtitleNode = view.querySelector(".page-head p");
       if (subtitleNode && data.course) {
-        subtitleNode.textContent = `${lesson.minutes} ${t("دقيقة", "minutes")} · ${CA.pick(data.module.title)} · ${data.course.progress}% ${t("مكتمل", "complete")}`;
+        const unitPct = Number(data.moduleProgress?.progress) || 0;
+        subtitleNode.textContent = `${lesson.minutes} ${t("دقيقة", "minutes")} · ${CA.pick(data.module.title)} · ${unitPct}% ${t("من الوحدة", "of unit")}`;
       }
     }
 
     const sideProgressCard = el("section", { class: "card lesson-progress-card" },
-      el("div", { class: "row between" },
-        el("strong", { text: t("تقدمك في الكورس", "Course progress") }),
-        sideProgressBadge),
-      el("div", { class: "progress" }, el("span", { style: { width: `${course.progress}%` } })),
-      el("div", { class: "meta" },
-        el("span", { text: t("الدرس", "Lesson") }),
-        sideStatusValue),
-      el("div", { class: "meta" },
-        el("span", { text: t("المدة", "Duration") }),
+      el("div", { class: "lesson-progress-block" },
+        el("div", { class: "row between gap-sm" },
+          el("span", { class: "lesson-progress-label" }, icon("target", 14), t("تقدمك في الوحدة", "Unit progress")),
+          unitProgressBadge),
+        el("div", { class: "progress" }, unitProgressFill),
+        el("div", { class: "lesson-progress-row" },
+          unitProgressMeta,
+          el("span", { class: "lesson-status-inline" }, el("span", { class: "muted", text: t("الحالة", "Status") }), sideStatusValue))),
+      el("div", { class: "lesson-progress-block is-secondary" },
+        el("div", { class: "row between gap-sm" },
+          el("span", { class: "lesson-progress-label" }, icon("book", 14), t("تقدم الكورس", "Course progress")),
+          courseProgressBadge),
+        el("div", { class: "progress progress-sm" }, courseProgressFill)),
+      el("div", { class: "lesson-progress-row is-meta" },
+        el("span", { class: "muted", text: t("المدة", "Duration") }),
         el("span", { text: `${lesson.minutes} ${t("دقيقة", "min")}` })));
 
-    const sideProgressFill = sideProgressCard.querySelector(".progress span");
-    sideProgressFillNode = sideProgressFill;
-
-    const outlineCard = el("section", { class: "card" },
-      el("div", { class: "row between gap-sm", style: { marginBlockEnd: "8px" } },
-        el("strong", { class: "small", text: t("محتوى الكورس", "Course outline") }),
+    const outlineCard = el("section", { class: "card lesson-outline-card" },
+      el("div", { class: "row between gap-sm lesson-outline-head" },
+        el("strong", { class: "lesson-side-title" }, icon("list", 14), t("محتوى الكورس", "Course outline")),
         el("a", { class: "text-link", href: `#/courses/${course.id}`, text: t("التفاصيل", "Details") })),
       outlineHost);
 
@@ -509,13 +570,30 @@ CA.pages.lesson = (() => {
       anchors.append(button);
     }
 
-    const article = el("article", { class: "card lesson-content" }, ...articleSections);
+    const article = el("article", { class: "lesson-content", id: "lesson-article" }, ...articleSections);
+
+    const unitPctValue = Number(unitProgress.progress) || 0;
+    const stripFill = el("span", { style: { width: `${unitPctValue}%` } });
+    const stripPct = el("b", { text: `${unitPctValue}%` });
+    const unitLabel = `${t("الوحدة", "Unit")} ${data.module.number ?? ""}`.trim() + " · " + CA.pick(data.module.title);
+    const stripTrack = el("span", {
+      class: "track",
+      role: "progressbar",
+      "aria-valuemin": "0",
+      "aria-valuemax": "100",
+      "aria-valuenow": String(unitPctValue),
+      "aria-label": t("تقدمك في الوحدة", "Unit progress")
+    }, stripFill);
+    const unitStrip = el("div", { class: "lesson-unitstrip" },
+      el("span", { class: "lesson-unitstrip-label" }, icon("flag", 13), el("span", { text: unitLabel })),
+      stripTrack,
+      stripPct);
 
     const pageHead = CA.ui.pageHead({
       back: { href: `#/courses/${course.id}`, label: CA.pick(course.title) },
       kicker: t("الدرس", "Lesson"),
       title: lessonTitle,
-      subtitle: `${lesson.minutes} ${t("دقيقة", "minutes")} · ${CA.pick(data.module.title)} · ${course.progress}% ${t("مكتمل", "complete")}`,
+      subtitle: `${lesson.minutes} ${t("دقيقة", "minutes")} · ${CA.pick(data.module.title)} · ${unitPctValue}% ${t("من الوحدة", "of unit")}`,
       actions: el("div", { class: "lesson-toolbar" },
         el("span", { class: "badge badge-soft", text: lesson.type === "video" ? t("فيديو", "Video") : lesson.type === "code" ? t("عملي", "Hands-on") : lesson.type === "assignment" ? t("واجب", "Assignment") : t("قراءة", "Reading") }),
         lesson.type === "assignment" ? el("span", { class: "badge badge-gold", text: t("نشاط تسليم", "Submission task") }) : null,
@@ -524,7 +602,7 @@ CA.pages.lesson = (() => {
 
     view.replaceChildren(el("div", { class: "lesson-shell" },
       el("div", { class: "lesson-body" },
-        pageHead,
+        el("div", { class: "lesson-head-wrap" }, pageHead, unitStrip),
         readbar,
         anchors,
         article,

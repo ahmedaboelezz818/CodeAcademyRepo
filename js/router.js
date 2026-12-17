@@ -11,6 +11,9 @@
    - page errors are isolated (one failed widget cannot blank the whole shell). */
 window.CA = window.CA || {};
 
+/* Temporary diagnostic counters (opt-in via ?diag=1 or window.CA_DEBUG). */
+CA.routerDiag = { init: 0, hashchange: 0, render: 0 };
+
 CA.router = (() => {
   const el = CA.util.el;
   const icon = CA.icon;
@@ -22,6 +25,10 @@ CA.router = (() => {
 
   const routes = [
     { pattern: /^#\/dashboard$/, page: "dashboard", roles: ALL, title: { ar: "لوحة التحكم", en: "Dashboard" } },
+    { pattern: /^#\/world$/, page: "worldmap", roles: ALL, title: { ar: "خريطة العالم", en: "Learning World Map" } },
+    { pattern: /^#\/daily$/, page: "daily", roles: ALL, title: { ar: "المهام اليومية", en: "Daily Missions" } },
+
+
     { pattern: /^#\/courses$/, page: "courses", roles: ALL, title: { ar: "الكورسات", en: "Courses" } },
     { pattern: /^#\/courses\/([^/]+)$/, page: "course", roles: ALL, title: { ar: "تفاصيل الكورس", en: "Course details" } },
     { pattern: /^#\/lessons\/([^/]+)$/, page: "lesson", roles: ALL, title: { ar: "الدرس", en: "Lesson" } },
@@ -174,6 +181,7 @@ CA.router = (() => {
   }
 
   async function renderCurrent(force = false) {
+    if (CA.routerDiag) CA.routerDiag.render++;
     const real = document.getElementById("view");
     if (!real || !CA.session.current()) return;
 
@@ -274,6 +282,15 @@ CA.router = (() => {
         if (!isCurrent(token) || finished) return;
         finish();
         if (error?.message === "NOT_AUTHENTICATED") {
+          // A real Supabase session exists: the data layer could not resolve the
+          // user (mode mismatch). Surfacing an error here instead of redirecting
+          // to auth.html prevents an index <-> auth.html bounce loop.
+          if (CA.session.current()) {
+            console.error("Route render failed: user not found in the data layer", path, error);
+            errorPage(real, error, () => renderCurrent(true));
+            state.rendered = true;
+            return;
+          }
           CA.session.resetReady?.();
           const next = encodeURIComponent(location.hash || "");
           location.replace(`auth.html?next=${next}`);
@@ -301,8 +318,12 @@ CA.router = (() => {
   }
 
   async function start() {
+    if (CA.routerDiag) CA.routerDiag.init++;
     CA.theme.apply();
     CA.i18n.apply();
+    // The API adapter selection must follow the real mode once the Supabase SDK
+    // is available; it may have been deferred in other script graphs.
+    if (typeof CA.applyApiAdapter === "function") CA.applyApiAdapter();
     let user = null;
     try {
       user = await CA.session.ready();
@@ -322,7 +343,7 @@ CA.router = (() => {
 
     if (!bound) {
       bound = true;
-      window.addEventListener("hashchange", () => { CA.shell.closeMenus(); renderCurrent(); });
+      window.addEventListener("hashchange", () => { if (CA.routerDiag) CA.routerDiag.hashchange++; CA.shell.closeMenus(); renderCurrent(); });
       document.addEventListener("click", (event) => {
         const link = event.target.closest?.('a[href^="#/"]');
         if (!link) return;
@@ -349,4 +370,11 @@ CA.router = (() => {
   return { start, renderCurrent, refreshIfActive, defaultRoute, routes, get current() { return state; } };
 })();
 
-document.addEventListener("DOMContentLoaded", () => CA.router.start());
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", () => CA.router.start(), { once: true });
+} else {
+  CA.router.start();
+}
+if ((location.search.includes("diag=1") || window.CA_DEBUG) && CA.routerDiag) {
+  console.info("Router diag", CA.routerDiag);
+}

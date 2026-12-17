@@ -3,10 +3,13 @@
    without a valid Supabase session CA.session.ready() resolves to null and the router
    sends the visitor to auth.html.
 
-   Data still comes from the local data API in this build, so an authenticated user is
-   mirrored into the local profiles collection (keyed by the real auth UUID) with the
-   role read from Supabase. The demo personas are never reused as access paths. */
+   In Live mode Supabase is the single source of truth for data as well, so the
+   authenticated account is NOT mirrored into the local store. The demo store is
+   only touched when Supabase credentials are unavailable. The demo personas are
+   never reused as access paths. */
 window.CA = window.CA || {};
+
+let authStateChanges = 0;
 
 CA.session = (() => {
   // Older builds stored a demo persona id here. Always clear it: it must never grant access.
@@ -43,6 +46,8 @@ CA.session = (() => {
   /** Mirror the authenticated account into the local data store so the local API
       can resolve the same user id. Never copies progress between accounts. */
   function bridgeProfile(profile) {
+    // Live mode keeps all data in Supabase; the local demo store is never used as a mirror.
+    if (CA.isLive?.()) return;
     if (!profile?.id || !CA.store?.get) return;
     try {
       const data = CA.store.get();
@@ -189,11 +194,29 @@ CA.session = (() => {
     if (!CA.authReady() || typeof callback !== "function") return;
     try {
       const db = CA.supabaseClient();
-      db?.auth.onAuthStateChange((event) => {
+      db?.auth.onAuthStateChange((event, session) => {
+        authStateChanges++;
         if (event === "SIGNED_OUT" || event === "USER_DELETED") {
           resetReady();
           callback(null);
+          return;
         }
+        if (!["SIGNED_IN", "USER_UPDATED", "TOKEN_REFRESHED", "PASSWORD_RECOVERY"].includes(event)) return;
+        const nextId = session?.user?.id || null;
+        const currentId = liveProfile?.id || null;
+        if (event === "TOKEN_REFRESHED" && currentId && currentId === nextId) return;
+        if (currentId && currentId === nextId && event !== "USER_UPDATED") {
+          callback(liveProfile);
+          return;
+        }
+        // New sign-in / switched account: rebuild the profile from Supabase before notifying.
+        readyPromise = null;
+        bootstrap()
+          .then((profile) => callback(profile))
+          .catch((error) => {
+            console.warn("Session refresh after auth change failed:", error);
+            callback(liveProfile);
+          });
       });
     } catch (error) {
       console.warn("Auth listener failed:", error);
@@ -202,3 +225,6 @@ CA.session = (() => {
 
   return { ready, resetReady, current, userId, role, isDemo, signOut, canAccess, onChange };
 })();
+
+/* Opt-in diagnostic counters (off in production). */
+CA.sessionDiag = { count: () => authStateChanges };

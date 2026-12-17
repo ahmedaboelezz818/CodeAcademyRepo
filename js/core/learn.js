@@ -41,91 +41,6 @@ CA.learn = (() => {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(notes)); return true; } catch { return false; }
   }
 
-  /** Parse one quiz row: question | option | option ... | answerIndex | explanation */
-  function parseRow(row) {
-    const parts = String(row || "").split("|");
-    if (parts.length < 4) return null;
-    const answer = Number(parts[parts.length - 2]);
-    const explanation = parts[parts.length - 1];
-    const options = parts.slice(1, -2);
-    if (!parts[0].trim() || options.length < 2 || !Number.isInteger(answer) || answer < 0 || answer >= options.length) return null;
-    return { question: parts[0], options, answer, explanation };
-  }
-
-  function quiz(rows, options = {}) {
-    const items = (Array.isArray(rows) ? rows : []).map(parseRow).filter(Boolean);
-    const wrap = el("div", { class: "learn-quiz", "data-learn": "quiz" });
-    wrap.append(el("div", { class: "learn-head" },
-      el("span", { class: "learn-kicker", text: T("اختبار قصير", "Quick check") }),
-      el("span", { class: "learn-count", text: T(`${items.length} أسئلة`, `${items.length} questions`) })));
-
-    if (!items.length) {
-      wrap.append(el("p", { class: "learn-empty", text: T("لا توجد أسئلة في هذا الاختبار.", "No questions in this quiz.") }));
-      return wrap;
-    }
-
-    let correctCount = 0;
-    const scoreEl = el("span", { class: "learn-score", text: T("0 إجابات صحيحة", "0 correct") });
-
-    items.forEach((item, index) => {
-      widgetSeq += 1;
-      const name = `lq-${Date.now().toString(36)}-${widgetSeq}`;
-      const feedback = el("div", { class: "learn-feedback", role: "status", "aria-live": "polite", hidden: true });
-      const card = el("div", { class: "learn-question" });
-      card.append(el("p", { class: "learn-q" }, el("span", { class: "learn-qnum", text: `${index + 1}.` }), " ", item.question));
-
-      const optionsWrap = el("div", { class: "learn-options" });
-      const inputs = [];
-      item.options.forEach((option, optionIndex) => {
-        const id = `${name}-${optionIndex}`;
-        const input = el("input", { type: "radio", name, id, value: String(optionIndex) });
-        inputs.push(input);
-        optionsWrap.append(el("label", { class: "learn-option", for: id }, input, el("span", { text: option })));
-      });
-      card.append(optionsWrap);
-
-      const check = el("button", {
-        class: "btn btn-primary btn-sm learn-check",
-        type: "button",
-        text: T("تحقق من الإجابة", "Check answer")
-      });
-      check.addEventListener("click", () => {
-        const selected = inputs.find((input) => input.checked);
-        if (!selected) {
-          feedback.hidden = false;
-          feedback.className = "learn-feedback is-warn";
-          feedback.textContent = T("اختر إجابة أولًا.", "Choose an answer first.");
-          return;
-        }
-        const chosen = Number(selected.value);
-        const isCorrect = chosen === item.answer;
-        inputs.forEach((input, optionIndex) => {
-          input.disabled = true;
-          const label = input.closest(".learn-option");
-          if (optionIndex === item.answer) label?.classList.add("is-correct");
-          else if (optionIndex === chosen) label?.classList.add("is-wrong");
-        });
-        feedback.hidden = false;
-        feedback.className = `learn-feedback ${isCorrect ? "is-correct" : "is-wrong"}`;
-        feedback.replaceChildren(
-          el("strong", { text: isCorrect ? T("إجابة صحيحة. ", "Correct. ") : T("إجابة غير صحيحة. ", "Not correct. ") }),
-          el("span", { text: item.explanation })
-        );
-        if (isCorrect) {
-          correctCount += 1;
-          scoreEl.textContent = T(`${correctCount} إجابات صحيحة`, `${correctCount} correct`);
-        }
-        card.classList.add("is-answered");
-      });
-
-      card.append(el("div", { class: "learn-actions" }, check), feedback);
-      wrap.append(card);
-    });
-
-    wrap.append(el("div", { class: "learn-foot" }, scoreEl));
-    return wrap;
-  }
-
   function activity(text, options = {}) {
     const key = String(options.lessonId || options.key || "lesson");
     const widgetKey = `${key}-${widgetSeq += 1}`;
@@ -135,6 +50,41 @@ CA.learn = (() => {
       el("span", { class: "learn-kicker", text: T("نشاط تطبيقي", "Applied activity") }),
       el("span", { class: "learn-count", text: T("اكتب إجابتك", "Write your answer") })));
     wrap.append(el("p", { class: "learn-activity-text", text: String(text || "").trim() }));
+
+    const guideSteps = [
+      T("حدد المطلوب: ما الذي يجب أن تنتجه في هذه المهمة؟", "Identify the goal: what should you produce for this task?"),
+      T("قسّم المهمة إلى خطوات صغيرة مرتبة.", "Break the task into a few ordered, small steps."),
+      T("اكتب إجابتك أو ملاحظاتك بوضوح ثم راجعها قبل الحفظ.", "Write your answer or notes clearly, then review them before saving."),
+      T("احفظ إجابتك؛ ستبقى محفوظة على هذا الجهاز للرجوع إليها.", "Save your answer; it stays on this device for you to revisit.")
+    ];
+    const guideList = el("ol", { class: "learn-steps-list" });
+    const guideItems = guideSteps.map((step) => {
+      const li = el("li", { class: "learn-step", hidden: true, text: step });
+      guideList.append(li);
+      return li;
+    });
+    let guideShown = 0;
+    const guideCount = el("span", { class: "learn-count", text: `0/${guideSteps.length}` });
+    const guideNext = el("button", {
+      class: "btn btn-ghost btn-sm learn-step-btn",
+      type: "button",
+      text: T("إظهار خطوة", "Show step")
+    });
+    const guide = el("div", { class: "learn-guide" },
+      el("div", { class: "learn-head" },
+        el("span", { class: "learn-kicker", text: T("خطوات مقترحة", "Suggested steps") }),
+        guideCount),
+      guideList,
+      el("div", { class: "learn-actions" }, guideNext));
+    guideNext.addEventListener("click", () => {
+      if (guideShown >= guideSteps.length) return;
+      guideItems[guideShown].hidden = false;
+      guideShown += 1;
+      guideCount.textContent = `${guideShown}/${guideSteps.length}`;
+      guideNext.disabled = guideShown >= guideSteps.length;
+      if (guideNext.disabled) guideNext.textContent = T("اكتملت الخطوات", "All steps shown");
+    });
+    wrap.append(guide);
 
     const area = el("textarea", {
       class: "learn-note",
@@ -177,5 +127,5 @@ CA.learn = (() => {
     return wrap;
   }
 
-  return { quiz, activity };
+  return { activity };
 })();

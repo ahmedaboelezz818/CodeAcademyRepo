@@ -28,3 +28,9 @@ CA.supabaseClient = (() => {
 
   return Object.assign(get, { get, error: () => error });
 })();
+
+/* Canonical shorthand used by pages/certificates modules: `CA.supabase.get()`. */
+CA.supabase = {
+  get: () => CA.supabaseClient(),
+  error: () => CA.supabaseClient?.error?.() || null
+};

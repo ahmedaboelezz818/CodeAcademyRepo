@@ -7,12 +7,13 @@
 <link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/home.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="stylesheet" href="css/motion.css">
+<link rel="stylesheet" href="css/three-hero.css">
 </head>
 <body class="home">
 <div class="rain" aria-hidden="true"></div>
 <header><strong>&lt;/&gt; Code Academy</strong>
   <span><button class="language-btn" id="lang"></button><button class="language-btn" id="theme">◐</button><a class="btn btn-primary btn-sm" href="auth.html" data-ar="دخول" data-en="Sign in"></a></span></header>
-<section class="hero">
+<section class="hero" data-three-hero>
   <div>
     <h1 data-ar="اكتب أول سطر، وابنِ مستقبلك" data-en="Write your first line, build your future"></h1>
     <p data-ar="برمجة لطلاب البكالوريا: اشرح، جرّب، اختبر نفسك." data-en="Programming for baccalaureate students: learn, try, test yourself."></p>
@@ -30,6 +31,6 @@
 <section class="reveal"><h2 data-ar="رحلتك" data-en="Your journey"></h2>
   <ol class="journey"><li data-ar="الأساسيات" data-en="Basics"></li><li data-ar="التدريب" data-en="Practice"></li><li data-ar="الاختبار" data-en="Testing"></li><li data-ar="مشروعك" data-en="Your project"></li></ol></section>
 <section class="reveal" id="courses" hidden><h2 data-ar="الكورسات" data-en="Courses"></h2><div class="cards" id="courseList"></div></section>
-<script src="js/config.js"></script><script src="js/core/reliability.js"></script><script src="js/core/motion.js"></script><script src="js/core/legacy-boot.js"></script><script src="js/supabase-service.js"></script><script src="js/home.js"></script>
+<script src="js/config.js"></script><script src="js/core/reliability.js"></script><script src="js/core/motion.js"></script><script src="js/core/legacy-boot.js"></script><script src="js/core/three-hero.js"></script><script src="js/supabase-service.js"></script><script src="js/home.js"></script>
 </body>
 </html>
